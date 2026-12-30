@@ -1072,6 +1072,20 @@ describe PDF::Reader, "integration specs" do
     end
   end
 
+  context "encrypted_version4_revision4_128bit_aes_indirect_crypt_filters" do
+    let(:filename) {
+      pdf_spec_file("encrypted_version4_revision4_128bit_aes_indirect_crypt_filters")
+    }
+
+    it "correctly extracts text" do
+      PDF::Reader.open(filename) do |reader|
+        expect(reader.page(1).text).to eql(
+          "This file is encrypted with 128 bit AES.\nIts crypt filters are an indirect object."
+        )
+      end
+    end
+  end
+
   context "encrypted_version4_revision4_128bit_aes_user_pass_accented" do
     let(:filename) { pdf_spec_file("encrypted_version4_revision4_128bit_aes_user_pass_accented") }
     let(:text) {

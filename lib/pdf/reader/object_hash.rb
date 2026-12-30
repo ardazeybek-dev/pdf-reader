@@ -80,7 +80,7 @@ class PDF::Reader
       @trailer     = @xref.trailer #: Hash[Symbol, untyped]
       @cache       = opts[:cache] || PDF::Reader::ObjectCache.new #: PDF::Reader::ObjectCache
       @sec_handler = NullSecurityHandler.new #: securityHandler
-      encrypt = deref(trailer[:Encrypt])
+      encrypt = deref!(trailer[:Encrypt])
       @sec_handler = SecurityHandlerFactory.build(
         encrypt,
         deref(trailer[:ID]),
