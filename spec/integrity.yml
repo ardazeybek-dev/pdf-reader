@@ -122,6 +122,9 @@ data/encrypted_version2_revision3_128bit_rc4_blank_user_pass.pdf:
 data/encrypted_version2_revision3_128bit_rc4_user_pass_apples.pdf:
   :bytes: 19262
   :md5: 127b2384faf0e7cd13725f130dc5c959
+data/encrypted_version4_revision4_128bit_aes_no_length.pdf:
+  :bytes: 1430
+  :md5: d92623fd28a618ae26dd773e259af6bf
 data/encrypted_version4_revision4_128bit_aes_user_pass_apples_enc_metadata.pdf:
   :bytes: 22916
   :md5: d8f24a2d511a8bdeb207444b24e1feae

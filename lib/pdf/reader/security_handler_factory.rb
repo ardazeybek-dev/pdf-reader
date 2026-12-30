@@ -35,7 +35,7 @@ class PDF::Reader
     def self.build_standard_handler(encrypt, doc_id, password)
       encmeta = !encrypt.has_key?(:EncryptMetadata) || encrypt[:EncryptMetadata].to_s == "true"
       key_builder = StandardKeyBuilder.new(
-        key_length: (encrypt[:Length] || 40).to_i,
+        key_length: key_length(encrypt),
         revision: encrypt[:R],
         owner_key: encrypt[:O],
         user_key: encrypt[:U],
@@ -49,6 +49,19 @@ class PDF::Reader
       else
         Rc4SecurityHandler.new(key_builder.key(password))
       end
+    end
+
+    # The length of the file encryption key, in bits. It defaults to 40, but in version 4 the
+    # length belongs to the crypt filter: PDF 32000-1:2008 table 20 only has a Length in the
+    # encryption dictionary for versions 2 and 3. Files use both bytes and bits in the filter.
+    #: (Hash[Symbol, untyped]) -> Integer
+    def self.key_length(encrypt)
+      return encrypt[:Length].to_i if encrypt[:Length]
+      return 40 if encrypt[:V] != 4
+
+      filter = encrypt.fetch(:CF, {}).fetch(encrypt[:StmF], {})
+      length = (filter[:Length] || 128).to_i
+      filter[:CFM] == :AESV2 ? 128 : (length < 40 ? length * 8 : length)
     end
 
     #: (Hash[Symbol, untyped], Array[untyped], String) -> (AesV3SecurityHandler)

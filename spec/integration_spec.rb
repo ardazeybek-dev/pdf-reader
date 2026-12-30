@@ -1072,6 +1072,18 @@ describe PDF::Reader, "integration specs" do
     end
   end
 
+  context "encrypted_version4_revision4_128bit_aes_no_length" do
+    let(:filename) { pdf_spec_file("encrypted_version4_revision4_128bit_aes_no_length") }
+
+    it "correctly extracts text" do
+      PDF::Reader.open(filename) do |reader|
+        expect(reader.page(1).text).to eql(
+          "This file is encrypted with 128 bit AES.\nIts encryption dictionary has no Length."
+        )
+      end
+    end
+  end
+
   context "encrypted_version4_revision4_128bit_aes_user_pass_accented" do
     let(:filename) { pdf_spec_file("encrypted_version4_revision4_128bit_aes_user_pass_accented") }
     let(:text) {
