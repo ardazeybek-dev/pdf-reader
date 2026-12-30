@@ -3358,4 +3358,14 @@ describe PDF::Reader, "integration specs" do
       end
     end
   end
+
+  context "PDF with an inline image that has 'EI' and a space within the image data" do
+    let(:filename) { pdf_spec_file("inline_image_with_ei_in_data") }
+
+    it "extracts the text after the image" do
+      PDF::Reader.open(filename) do |reader|
+        expect(reader.page(1).text).to include("This text comes after the image.")
+      end
+    end
+  end
 end

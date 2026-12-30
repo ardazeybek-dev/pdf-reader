@@ -60,6 +60,16 @@ class PDF::Reader
     # extra appended junk after it is a common corruption style
     EOF_SEARCH_CHUNK_BYTES = 5000 #: Integer
 
+    # What comes after an inline image: the end of the content, or a number, the start of another
+    # object or an operator, which is captured
+    AFTER_INLINE_IMAGE = %r{
+      \A[\r\n\x20][\0\s]*
+      (?:\z|[%/(<\[]|(?:[-+.\d]+|([A-Za-z]{1,3}[01*]?|['"]))(?:[\0\s%/(<\[]|\z))
+    }nx #: Regexp
+
+    # Enough for the white-space and the first token after an inline image
+    INLINE_IMAGE_LOOKAHEAD = 32 #: Integer
+
     # must match whole tokens
     DIGITS_ONLY = %r{\A\d+\z} #: Regexp
 
@@ -86,6 +96,7 @@ class PDF::Reader
       @io = io
       @tokens = [] #: Array[String | PDF::Reader::Reference]
       @in_content_stream = opts[:content_stream] #: bool
+      @no_content_after_ei = false #: bool
 
       @io.seek(opts[:seek]) if opts[:seek]
       @pos = @io.pos #: Integer
@@ -325,45 +336,41 @@ class PDF::Reader
     #: () -> void
     def prepare_inline_token
       idstart = @io.pos
-      prevchr = ''
-      eisize = 0 # how many chars in the end marker
-      seeking = 'E' # what are we looking for now?
-      loop do
-        chr = @io.read(1)
-        break if chr.nil?
-        case seeking
-        when 'E'
-          if chr == 'E'
-            seeking = 'I'
-            if WHITE_SPACE.include? prevchr
-              eisize = 3 # include whitespace in delimiter, i.e. drop from data
-            else # assume the EI immediately follows the data
-              eisize = 2 # leave prevchr in data
-            end
-          end
-        when 'I'
-          if chr == 'I'
-            seeking = ''
-          else
-            seeking = 'E'
-          end
-        when ''
-          if WHITE_SPACE.include? chr
-            eisize += 1 # Drop trailer
-            break
-          else
-            seeking = 'E'
-          end
-        end
-        prevchr = chr.is_a?(String) ? chr : ''
-      end
-      unless seeking == ''
-        raise MalformedPDFError, "EI terminator not found"
-      end
-      eiend = @io.pos
+      eistart = find_inline_image_end
+      raise MalformedPDFError, "EI terminator not found" if eistart.nil?
+
       @io.seek(idstart, IO::SEEK_SET)
-      str = @io.read(eiend - eisize - idstart) # get the ID content
-      @tokens << str.freeze if str
+      str = @io.read(eistart - idstart).to_s # get the ID content
+      str = str.byteslice(0, str.bytesize - 1).to_s if WHITE_SPACE.include?(str[-1])
+      @tokens << str.freeze
+    end
+
+    # The position of the EI that ends an inline image. Image data can have an EI with white-space
+    # after it too, so prefer one that's followed by more content. When there is none in the rest of
+    # the buffer, remember that, so many images can't make us search the rest again and again.
+    #: () -> Integer?
+    def find_inline_image_end
+      first = nil #: Integer?
+      while @io.gets("EI").to_s.end_with?("EI")
+        pos = @io.pos
+        following = @io.read(INLINE_IMAGE_LOOKAHEAD).to_s
+        return pos - 2 if following.empty? || content_after_inline_image?(following)
+
+        first ||= pos - 2 if WHITE_SPACE.include?(following[0])
+        return first if first && @no_content_after_ei
+        @io.seek(pos, IO::SEEK_SET)
+      end
+      @no_content_after_ei = true
+      first
+    end
+
+    #: (String) -> bool
+    def content_after_inline_image?(str)
+      match = AFTER_INLINE_IMAGE.match(str)
+      return false if match.nil?
+
+      operator = match[1]
+      operator.nil? || PagesStrategy::OPERATORS.has_key?(operator)
     end
 
     # if we're currently inside a hex string, read hex nibbles until

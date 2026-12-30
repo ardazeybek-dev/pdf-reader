@@ -515,6 +515,32 @@ describe PDF::Reader::Buffer, "token method" do
     end
   end
 
+  context "inline image with 'EI' and white-space within the image data" do
+    {
+      "binary data" => "aaa \xF0EI \xF0\x01bbb",
+      "text that isn't an operator" => "00z0zzzEI aazazaaz",
+      "an unknown operator" => "00z0zzz EI\nXY 00z",
+    }.each do |description, data|
+      it "tokenises correctly when #{description} comes next" do
+        io = StringIO.new(binary_string("BI ID #{data}\nEI Q\nBT"))
+        buf = PDF::Reader::Buffer.new(io, :content_stream => true)
+
+        expect(6.times.map { buf.token }).to eql(
+          ["BI", "ID", binary_string(data), "EI", "Q", "BT"]
+        )
+      end
+    end
+  end
+
+  context "inline image followed by something that isn't valid content" do
+    it "ends the image at the first 'EI'" do
+      io = StringIO.new(binary_string("BI ID aaa\nEI unknown EI \xF0"))
+      buf = PDF::Reader::Buffer.new(io, :content_stream => true)
+
+      expect(5.times.map { buf.token }).to eql(["BI", "ID", "aaa", "EI", "unknown"])
+    end
+  end
+
   context "dict that has ID as a key" do
     it "tokenises correctly" do
       io = StringIO.new("<</ID /S1 >> BDC")
